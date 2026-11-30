@@ -44,19 +44,28 @@ p code,li code,td code{background:#e7ebf0;padding:1px 5px;border-radius:4px;font
 .copy{position:absolute;top:8px;right:8px;background:var(--accent);border:0;border-radius:4px;padding:4px 10px;font-size:12px;cursor:pointer}
 .note{background:#fff6d6;border-left:4px solid #d9a400;padding:12px 16px;border-radius:4px}
 footer{padding:28px 0;color:var(--muted);font-size:14px}
+.wide{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+.grid>div{min-width:0}
+.chart h3{margin:0 0 4px}.card.chart p{color:var(--ink);margin:10px 0 2px;font-weight:600}
+.line{display:flex;align-items:center;gap:8px;font-size:13px}
+.card .line span{width:38px;font-size:13px}
+.line i{display:block;height:10px;border-radius:5px;background:#8a99aa}
+.line.fraud i{background:#d1495b}
+.card .line b{display:inline;font-size:13px}
 @media(max-width:600px){pre{padding:44px 16px 16px}}
 </style>
 </head>
 <body>
 <nav><div class="wrap">
   <a href="#top">Fraud Detection</a>
-  <a href="#data">Data</a><a href="#model">Model</a><a href="#results">Results</a><a href="#run">Run it</a><a href="#limits">Limitations</a>
+  <a href="#data">Data</a><a href="#analysis">Analysis</a><a href="#model">Model</a><a href="#results">Results</a><a href="#run">Run it</a><a href="#limits">Limitations</a>
 </div></nav>
 
 <header id="top"><div class="wrap">
   <h1>Bank Transaction Fraud Detection</h1>
   <p>A neural network, built with TensorFlow/Keras, that scores bank transactions for fraud. It learns from about 8.9 million labelled transactions, where only about 0.15% are fraud.</p>
   <a class="btn primary" href="https://www.kaggle.com/code/bethebest45/neural-network-for-fraud-detection">Open the Kaggle notebook</a>
+  <a class="btn" href="https://www.kaggle.com/code/bethebest45/dataset-analysis">Analysis notebook</a>
   <a class="btn" href="#run">Run it yourself</a>
 </div></header>
 
@@ -95,6 +104,49 @@ footer{padding:28px 0;color:var(--muted);font-size:14px}
     <tr><td>Customer age, amount, hour of day</td><td>Standardized. The hour comes from the date, and the amount is made positive.</td></tr>
   </table></div>
   <p>The data is split with stratification, so each part keeps a similar share of fraud: about <strong>60% training, 15% validation and 25% test</strong>.</p>
+</section>
+
+<section id="analysis">
+  <h2>Exploratory data analysis</h2>
+  <p>Before building the model, a <a href="https://www.kaggle.com/code/bethebest45/dataset-analysis">separate analysis notebook</a> explored the data. It checked each table for shape, duplicates and missing values, converted money and date columns, and joined transactions with card, customer, merchant category and fraud label data.</p>
+  <p>It started with <strong>13,305,915 transactions</strong>. Of these, 8,914,963 have a label and 4,390,952 do not. Among the labelled ones, <strong>13,332 are fraud (about 0.15%)</strong>. Below, "All" means all labelled transactions, and chart percentages are rounded.</p>
+
+  <h3>What stood out: payment method</h3>
+  <div class="grid wide">
+    <div class="card chart"><h3>How the transaction was made</h3><p>Online</p><div class="line"><span>All</span><i style="width:8.399999999999999%"></i><b>12%</b></div><div class="line fraud"><span>Fraud</span><i style="width:46.199999999999996%"></i><b>66%</b></div><p>Chip</p><div class="line"><span>All</span><i style="width:25.2%"></i><b>36%</b></div><div class="line fraud"><span>Fraud</span><i style="width:16.799999999999997%"></i><b>24%</b></div><p>Swipe</p><div class="line"><span>All</span><i style="width:36.4%"></i><b>52%</b></div><div class="line fraud"><span>Fraud</span><i style="width:7.0%"></i><b>10%</b></div></div>
+    <div class="card chart"><h3>Card type</h3><p>Debit</p><div class="line"><span>All</span><i style="width:43.4%"></i><b>62%</b></div><div class="line fraud"><span>Fraud</span><i style="width:39.199999999999996%"></i><b>56%</b></div><p>Credit</p><div class="line"><span>All</span><i style="width:21.7%"></i><b>31%</b></div><div class="line fraud"><span>Fraud</span><i style="width:23.799999999999997%"></i><b>34%</b></div><p>Debit (prepaid)</p><div class="line"><span>All</span><i style="width:4.8999999999999995%"></i><b>7%</b></div><div class="line fraud"><span>Fraud</span><i style="width:7.0%"></i><b>10%</b></div></div>
+  </div>
+  <p><strong>Online payments were the clearest signal:</strong> a much larger share of fraud than of all transactions. Prepaid cards were slightly more common in fraud.</p>
+
+  <h3>Transaction errors</h3>
+  <p>These rates are calculated from the notebook's error counts, using rows with that single error. The rate across all labelled transactions is 0.15%.</p>
+  <div class="scroll"><table><tr><th>Error</th><th>Transactions</th><th>Fraud</th><th>Fraud rate</th></tr><tr><td>Bad CVV</td><td>4,091</td><td>139</td><td><strong>3.40%</strong></td></tr><tr><td>Bad expiration</td><td>4,086</td><td>54</td><td>1.32%</td></tr><tr><td>Bad card number</td><td>5,235</td><td>59</td><td>1.13%</td></tr><tr><td>Bad PIN</td><td>21,488</td><td>112</td><td>0.52%</td></tr><tr><td>Insufficient balance</td><td>87,686</td><td>169</td><td>0.19%</td></tr></table></div>
+  <p>A <strong>bad CVV</strong> came with a fraud rate over 20 times the overall rate. Insufficient balance was close to normal.</p>
+
+  <h3>Location</h3>
+  <p><strong>8,779 of the 13,332 fraud cases</strong> have the merchant city <code>ONLINE</code>. In the merchant location column, <strong>Italy has 3,061</strong> fraud cases (about 23%), followed by Ohio with 316 and Haiti with 253. These are counts, not fraud rates.</p>
+
+  <h3>Merchant categories</h3>
+  <p>The number of fraud cases and the share of a category that is fraud tell different stories.</p>
+  <div class="grid wide">
+    <div><div class="scroll"><table><tr><th>Most fraud cases</th><th>Count</th></tr><tr><td>Department stores</td><td>2,251</td></tr><tr><td>Wholesale clubs</td><td>991</td></tr><tr><td>Discount stores</td><td>859</td></tr><tr><td>Money transfer</td><td>725</td></tr><tr><td>Drug stores and pharmacies</td><td>479</td></tr></table></div></div>
+    <div><div class="scroll"><table><tr><th>Highest fraud ratios</th><th>About</th></tr><tr><td>Cruise lines</td><td>60%</td></tr><tr><td>Music stores, musical instruments</td><td>37%</td></tr><tr><td>Misc. fabricated metal products</td><td>12%</td></tr><tr><td>Computers and peripherals</td><td>11%</td></tr><tr><td>Floor covering stores</td><td>10%</td></tr></table></div></div>
+  </div>
+  <p>Ratios can be unstable for categories with few transactions, so they should be read together with the counts.</p>
+
+  <h3>What did not separate fraud much</h3>
+  <p>Card brand shares were nearly the same in fraud and in all transactions. So was chip ownership: 91% of fraud cases and 90% of all transactions used a card with a chip.</p>
+
+  <h3>Other things explored</h3>
+  <ul>
+    <li><strong>Time and amount:</strong> the amounts of fraud cases, and their count by hour. Counts peaked from late morning to early afternoon. This was not compared with the volume of all transactions, so it does not show that those hours are riskier.</li>
+    <li><strong>Customers:</strong> gender, age, income, debt, credit score, debt-to-income ratio, years to retirement and number of cards.</li>
+    <li><strong>Cards and accounts:</strong> expiry date, account opening date, year the PIN was last changed, time since the account opened and time left before the card expired.</li>
+  </ul>
+
+  <h3>Feature engineering</h3>
+  <div class="scroll"><table><tr><th>Feature group</th><th>Features created</th></tr><tr><td>Customer</td><td>Debt-to-income ratio, years to retirement</td></tr><tr><td>Card and account age</td><td>Expiry year and month, account opening year and month, time since opening, time before expiry</td></tr><tr><td>Time</td><td>Hour, day, day name, weekend flag</td></tr><tr><td>Amount</td><td>Negative amount flag, positive (absolute) amount</td></tr><tr><td>Per customer and card</td><td>Mean, maximum, minimum, count and total amount, summarized separately by fraud label</td></tr></table></div>
+  <p class="note">These features were created for exploration. Of them, the final model uses <strong>hour</strong> and <strong>absolute amount</strong>, alongside the inputs listed under Data. The per-card summaries are grouped by the fraud label, so using them as inputs would leak the answer.</p>
 </section>
 
 <section id="model">
@@ -188,7 +240,7 @@ prep = joblib.load("trained_models/preprocess.joblib")</code></pre></div>
 </section>
 </main>
 
-<footer><div class="wrap">Built by <a href="https://github.com/harshiittttt">Harshit Gangwar</a>. Results are from the published Kaggle notebook run.</div></footer>
+<footer><div class="wrap">Built by <a href="https://github.com/harshiittttt">Harshit Gangwar</a>. Analysis and results are from the published Kaggle notebook runs.</div></footer>
 
 <script>
 document.querySelectorAll('.pre').forEach(box => {
