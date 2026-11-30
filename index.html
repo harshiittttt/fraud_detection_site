@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bank Transaction Fraud Detection with a Neural Network</title>
+<meta name="description" content="A neural network with entity embeddings that flags fraudulent bank transactions. Data, model, results, limitations and how to run it.">
+<style>
+:root{--ink:#14202e;--paper:#f4f5f7;--card:#fff;--accent:#7cc7ff;--muted:#566474;--line:#dce1e7}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.65 system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:inherit}
+.wrap{max-width:920px;margin:0 auto;padding:0 20px}
+nav{position:sticky;top:0;background:var(--ink);color:#fff;z-index:2}
+nav .wrap{display:flex;gap:20px;flex-wrap:wrap;padding-top:12px;padding-bottom:12px;align-items:center}
+nav a{text-decoration:none;font-size:14px}
+nav a:first-child{font-weight:700;margin-right:auto}
+header{background:var(--ink);color:#fff;padding:64px 0 56px}
+h1{font-size:clamp(30px,5.5vw,48px);line-height:1.15;margin:0 0 16px}
+header p{max-width:640px;color:#cbd6e2;font-size:18px}
+.btn{display:inline-block;padding:11px 20px;border-radius:6px;text-decoration:none;font-weight:600;margin:8px 8px 0 0;border:1px solid var(--accent)}
+.btn.primary{background:var(--accent);color:var(--ink)}
+section{padding:44px 0;border-bottom:1px solid var(--line)}
+h2{font-size:28px;margin:0 0 16px}
+h3{margin:28px 0 8px;font-size:18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:18px}
+.card strong{display:block;font-size:28px}
+.card span{color:var(--muted);font-size:14px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;background:var(--card)}
+td,th{border:1px solid var(--line);padding:8px 12px;text-align:left;vertical-align:top}
+.good{background:#e3f4e8}.bad{background:#fdecea}
+.bar{height:8px;background:#2f7fc1;border-radius:4px;margin-top:4px}
+.flow{list-style:none;padding:0;margin:16px 0}
+.flow li{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 16px;text-align:center}
+.flow li+li{margin-top:26px;position:relative}
+.flow li+li::before{content:"↓";position:absolute;top:-27px;left:50%;color:var(--muted)}
+.pre{position:relative;margin:10px 0}
+pre{background:var(--ink);color:#e6edf5;padding:16px 70px 16px 16px;border-radius:8px;overflow-x:auto;font-size:13.5px;margin:0}
+code{font-family:ui-monospace,Consolas,monospace}
+p code,li code,td code{background:#e7ebf0;padding:1px 5px;border-radius:4px;font-size:.9em;overflow-wrap:anywhere}
+.copy{position:absolute;top:8px;right:8px;background:var(--accent);border:0;border-radius:4px;padding:4px 10px;font-size:12px;cursor:pointer}
+.note{background:#fff6d6;border-left:4px solid #d9a400;padding:12px 16px;border-radius:4px}
+footer{padding:28px 0;color:var(--muted);font-size:14px}
+@media(max-width:600px){pre{padding:44px 16px 16px}}
+</style>
+</head>
+<body>
+<nav><div class="wrap">
+  <a href="#top">Fraud Detection</a>
+  <a href="#data">Data</a><a href="#model">Model</a><a href="#results">Results</a><a href="#run">Run it</a><a href="#limits">Limitations</a>
+</div></nav>
+
+<header id="top"><div class="wrap">
+  <h1>Bank Transaction Fraud Detection</h1>
+  <p>A neural network, built with TensorFlow/Keras, that scores bank transactions for fraud. It learns from about 8.9 million labelled transactions, where only about 0.15% are fraud.</p>
+  <a class="btn primary" href="https://www.kaggle.com/code/bethebest45/neural-network-for-fraud-detection">Open the Kaggle notebook</a>
+  <a class="btn" href="#run">Run it yourself</a>
+</div></header>
+
+<main class="wrap">
+<section>
+  <h2>At a glance</h2>
+  <div class="grid">
+    <div class="card"><strong>78.2%</strong><span>of test fraud caught (recall, threshold 0.5)</span></div>
+    <div class="card"><strong>95.3%</strong><span>of flagged transactions were fraud (precision, threshold 0.5)</span></div>
+    <div class="card"><strong>0.961</strong><span>test ROC AUC</span></div>
+    <div class="card"><strong>2.23M</strong><span>transactions in the test set</span></div>
+  </div>
+  <h3>Why accuracy is not enough</h3>
+  <p>The model's test accuracy is 99.96%. But a system that never flags anything would also score about 99.85% here, while catching no fraud. That is why this project focuses on <strong>precision</strong> and <strong>recall</strong>.</p>
+</section>
+
+<section id="data">
+  <h2>The data</h2>
+  <p>The notebook uses the Kaggle dataset <a href="https://www.kaggle.com/datasets/computingvictor/transactions-fraud-datasets"><code>computingvictor/transactions-fraud-datasets</code></a>. It joins five files:</p>
+  <div class="scroll"><table>
+    <tr><th>File</th><th>What the notebook takes from it</th></tr>
+    <tr><td><code>transactions_data.csv</code></td><td>Amount, date, payment method, merchant, location, merchant category and errors</td></tr>
+    <tr><td><code>cards_data.csv</code></td><td>Card brand, card type and whether the card has a chip</td></tr>
+    <tr><td><code>users_data.csv</code></td><td>Customer's current age</td></tr>
+    <tr><td><code>mcc_codes.json</code></td><td>Merchant category descriptions (not a model input)</td></tr>
+    <tr><td><code>train_fraud_labels.json</code></td><td>The fraud labels</td></tr>
+  </table></div>
+  <p>Only labelled transactions are kept, which leaves <strong>8,914,963 rows</strong>.</p>
+
+  <h3>Inputs and preparation</h3>
+  <div class="scroll"><table>
+    <tr><th>Inputs</th><th>Preparation</th></tr>
+    <tr><td>Merchant ID, state, city, ZIP, merchant category code, transaction error</td><td>Converted to integer IDs, then learned as embeddings</td></tr>
+    <tr><td>Payment method, card brand, card type</td><td>One-hot encoded into 10 columns</td></tr>
+    <tr><td>Card has a chip</td><td>Label encoded</td></tr>
+    <tr><td>Customer age, amount, hour of day</td><td>Standardized. The hour comes from the date, and the amount is made positive.</td></tr>
+  </table></div>
+  <p>The data is split with stratification, so each part keeps a similar share of fraud: about <strong>60% training, 15% validation and 25% test</strong>.</p>
+</section>
+
+<section id="model">
+  <h2>The model</h2>
+  <p>Some inputs have a very large number of values, such as 66,537 merchants. One-hot encoding them would create huge, mostly empty inputs. Instead, the network learns a short vector, called an <strong>embedding</strong>, for each value.</p>
+  <ul class="flow">
+    <li><strong>Six embeddings</strong><br>50 numbers each for merchant ID, state, city, ZIP and category; 11 for errors</li>
+    <li><strong>Combined input: 275 values</strong><br>Embeddings, chip flag, 10 one-hot columns and 3 numeric values</li>
+    <li><strong>Dense layer, 256 units (ReLU)</strong><br>Batch normalization and 30% dropout</li>
+    <li><strong>Dense layer, 128 units (ReLU)</strong><br>20% dropout</li>
+    <li><strong>Dense layer, 64 units (ReLU)</strong></li>
+    <li><strong>Output (sigmoid)</strong><br>A fraud score between 0 and 1</li>
+  </ul>
+  <p>The saved model has <strong>5,293,711 parameters</strong>. It is trained with the Adam optimizer and binary cross-entropy loss, for up to 5 epochs with a batch size of 1,024. Early stopping is set to a patience of 3.</p>
+</section>
+
+<section id="results">
+  <h2>Results</h2>
+  <p>On 2,228,741 test transactions, including 3,333 fraud cases, at a threshold of 0.5:</p>
+  <div class="scroll"><table>
+    <tr><th></th><th>Predicted legitimate</th><th>Predicted fraud</th></tr>
+    <tr><th>Actually legitimate</th><td class="good">2,225,278</td><td class="bad">130 false alarms</td></tr>
+    <tr><th>Actually fraud</th><td class="bad">728 missed</td><td class="good">2,605 caught</td></tr>
+  </table></div>
+  <p>The F1 score is 0.859.</p>
+
+  <h3>Choosing a threshold</h3>
+  <p>A transaction is flagged when its score is above the threshold. A lower threshold catches more fraud but raises more false alarms.</p>
+  <div class="scroll"><table>
+    <tr><th>Threshold</th><th>Fraud caught</th><th>Precision</th><th>Recall</th></tr>
+    <tr><td>0.3</td><td>2,694</td><td>90.9%</td><td>80.8%<div class="bar" style="width:80.8%"></div></td></tr>
+    <tr><td>0.4</td><td>2,652</td><td>93.5%</td><td>79.6%<div class="bar" style="width:79.6%"></div></td></tr>
+    <tr><td>0.5</td><td>2,605</td><td>95.3%</td><td>78.2%<div class="bar" style="width:78.2%"></div></td></tr>
+    <tr><td>0.6</td><td>2,523</td><td>97.1%</td><td>75.7%<div class="bar" style="width:75.7%"></div></td></tr>
+    <tr><td>0.7</td><td>2,361</td><td>98.8%</td><td>70.8%<div class="bar" style="width:70.8%"></div></td></tr>
+  </table></div>
+  <p>These thresholds were compared on the test set, so treat the comparison as exploratory.</p>
+</section>
+
+<section id="run">
+  <h2>Run it yourself</h2>
+  <h3>On Kaggle (recommended)</h3>
+  <ol>
+    <li>Sign in to Kaggle and open the <a href="https://www.kaggle.com/code/bethebest45/neural-network-for-fraud-detection">notebook</a>.</li>
+    <li>Click <strong>Copy &amp; Edit</strong>.</li>
+    <li>Check that <code>computingvictor/transactions-fraud-datasets</code> is listed as an input. If not, add it.</li>
+    <li>Choose a GPU accelerator if one is available to you.</li>
+    <li>Click <strong>Run All</strong>. The published run, on a Tesla P100 GPU, took about 16 minutes. Your time may differ.</li>
+  </ol>
+
+  <h3>On your own computer</h3>
+  <p class="note">These local steps have not been tested. The full dataset is large, so you need plenty of memory and disk space. A GPU is strongly recommended.</p>
+  <p>Download the notebook from its Kaggle page. In its folder, install the packages and open Jupyter:</p>
+  <div class="pre"><pre><code>pip install pandas numpy matplotlib seaborn torch scikit-learn tensorflow kagglehub jupyter</code></pre></div>
+  <div class="pre"><pre><code>jupyter notebook</code></pre></div>
+  <ol>
+    <li>In the <code>preprocess</code> step, pass in the <code>path</code> returned by <code>kagglehub.dataset_download</code>. The notebook already does this. If Kaggle asks you to sign in, follow its instructions.</li>
+    <li>Before the model is saved, create the output folder by running <code>import os; os.makedirs("trained_models", exist_ok=True)</code>.</li>
+    <li>Run the cells in order.</li>
+  </ol>
+
+  <h3>If you see an error about <code>sparse</code></h3>
+  <p>Newer versions of scikit-learn renamed this option. Change the encoder line to:</p>
+  <div class="pre"><pre><code>ohe = OneHotEncoder(sparse_output=False, handle_unknown='ignore')</code></pre></div>
+
+  <h3>Use the trained model on new data</h3>
+  <p>The notebook saves the model, but not the encoders and scaler. New data must be prepared in exactly the same way, so add this cell and run it after training:</p>
+  <div class="pre"><pre><code>import joblib
+joblib.dump(
+    {"label_encoders": label_encoder, "onehot": ohe, "scaler": scaler},
+    "trained_models/preprocess.joblib",
+)</code></pre></div>
+  <p>Then load both files. Only load <code>joblib</code> files that you created or trust.</p>
+  <div class="pre"><pre><code>import joblib
+import tensorflow as tf
+
+model = tf.keras.models.load_model("trained_models/fraud_detection_model_v1.h5", compile=False)
+prep = joblib.load("trained_models/preprocess.joblib")</code></pre></div>
+</section>
+
+<section id="limits">
+  <h2>Limitations and next steps</h2>
+  <ul>
+    <li><strong>Preprocessing saw the test data.</strong> The encoders and scaler were fitted before the data was split. They should be fitted on training data only, with a way to handle new values.</li>
+    <li><strong>The split is random, not by time.</strong> Training on earlier transactions and testing on later ones would better show how the model handles future fraud.</li>
+    <li><strong>Threshold selection.</strong> The threshold should be chosen on validation data, then measured once on the test set.</li>
+    <li><strong>Class imbalance.</strong> The training call uses no class weights or resampling. These, or focal loss, are worth comparing.</li>
+    <li><strong>Evaluation.</strong> A precision-recall curve would describe performance on rare fraud better than ROC AUC alone.</li>
+    <li><strong>Not for real use.</strong> This is a learning and portfolio project. It has not been tested as a live fraud screening system.</li>
+  </ul>
+</section>
+</main>
+
+<footer><div class="wrap">Built by <a href="https://github.com/harshiittttt">Harshit Gangwar</a>. Results are from the published Kaggle notebook run.</div></footer>
+
+<script>
+document.querySelectorAll('.pre').forEach(box => {
+  const button = document.createElement('button');
+  button.className = 'copy';
+  button.textContent = 'Copy';
+  button.onclick = () => navigator.clipboard.writeText(box.querySelector('code').textContent)
+    .then(() => button.textContent = 'Copied', () => button.textContent = 'Select text')
+    .finally(() => setTimeout(() => button.textContent = 'Copy', 1500));
+  box.appendChild(button);
+});
+</script>
+</body>
+</html>
